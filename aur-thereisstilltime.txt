@@ -1,0 +1,14 @@
+dux-calendar-bin
+dux-files-bin
+dux-greeter-bin
+dux-search-bin
+kora-icon-theme
+llama.cpp-cuda-aidock-bin
+paru-bin
+paru-bin-debug
+quickshell-git
+spotifast-bin
+vesktop-bin
+yay-bin
+yay-bin-debug
+zen-browser-bin
