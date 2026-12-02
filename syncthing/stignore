@@ -117,6 +117,8 @@
 /.local/share/flatpak
 /.local/share/libvirt
 /.ollama
+// local LLM weights and servers: per-machine GPU work (2026-12-02)
+/inference
 /.nv
 /.java
 /.config/*/Cache
@@ -144,12 +146,9 @@
 /.zcompdump*
 /.sudo_as_admin_successful
 
-// ---- big project data not worth mirroring ----
+// ---- code: git repos live in ~/code and travel by git, never by Syncthing (2026-12-02) ----
 
-// video frames: 25 GiB in 162k files (the scripts, clips and sheets next to them still sync)
-/code/mypip/video-scan-demo/rec
-/code/mypip/video-scan-demo/rec2
-/Projects/instcombine-instrumentor/thirdparty/llvm-project
+/code
 
 // ---- anywhere in ~: build output and dependencies (rebuilt per machine) ----
 
