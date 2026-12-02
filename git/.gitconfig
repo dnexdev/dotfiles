@@ -19,3 +19,5 @@
 # machine-specific (signing key paths): written by install.sh, not tracked
 [include]
 	path = ~/.gitconfig.local
+[tag]
+	gpgsign = true
