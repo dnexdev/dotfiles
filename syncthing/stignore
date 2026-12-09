@@ -119,6 +119,10 @@
 /.ollama
 // local LLM weights and servers: per-machine GPU work (2026-12-02)
 /inference
+// per-machine user services: the T3 server and the local LLM run on one machine only (2026-12-02)
+/.config/systemd/user/t3code.service
+/.config/systemd/user/inkling.service
+/.config/systemd/user/default.target.wants/inkling.service
 /.nv
 /.java
 /.config/*/Cache

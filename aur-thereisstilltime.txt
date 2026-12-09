@@ -1,3 +1,4 @@
+betterbird-bin
 cursor-cli
 dux-calendar-bin
 dux-files-bin
@@ -12,6 +13,7 @@ quickshell-git
 spotifast-bin
 supabase-bin
 vesktop-bin
+vscodium
 yay-bin
 yay-bin-debug
 zen-browser-bin
