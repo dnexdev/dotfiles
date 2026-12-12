@@ -78,10 +78,12 @@ pipewire-jack
 pipewire-pulse
 plantuml
 power-profiles-daemon
+proton-vpn-cli
 python-huggingface-hub
 qt6-multimedia-ffmpeg
 qt6ct
 rtkit
+sbctl
 sbt
 seahorse
 snap-pac
@@ -97,6 +99,7 @@ tailscale
 tectonic
 thunderbird
 tmux
+torbrowser-launcher
 trash-cli
 ttf-fira-sans
 ttf-jetbrains-mono-nerd
