@@ -23,6 +23,7 @@ tailscale
 syncthing
 openssh
 tmux
+fastfetch
 
 # desktop
 niri

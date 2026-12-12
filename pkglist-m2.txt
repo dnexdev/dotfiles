@@ -126,6 +126,7 @@ uboot-asahi
 unzip
 usbutils
 uv
+uwufetch
 vdirsyncer
 vlc
 webkit2gtk-4.1

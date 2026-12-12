@@ -13,7 +13,7 @@ set -euo pipefail
 # mapfile/declare -A on shared paths, and guard possibly-empty arrays under set -u.
 
 DOTS="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-COMMON_PKGS=(zsh starship nvim alacritty)
+COMMON_PKGS=(zsh starship nvim alacritty fastfetch)
 LINUX_PKGS=(niri dms wezterm xdg wallpapers gtk qt fontconfig)
 PERSONAL_PKGS=(git ssh) # nex's git identity + ssh host aliases: only when ME=1
 # unique per run: two runs in the same second must not share (and restore) each other's backups
