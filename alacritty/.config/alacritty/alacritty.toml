@@ -2,7 +2,7 @@
 import = ["~/.config/alacritty/dank-theme.toml"]
 
 [font]
-normal = { family = "JetBrainsMono Nerd Font" }
+normal = { family = "Maple Mono NF" }
 
 [[keyboard.bindings]]
 key = "Return"

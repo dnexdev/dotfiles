@@ -33,6 +33,7 @@ greetd
 matugen
 qt6ct
 inter-font
+# main mono font is maplemono-nf (aur.txt); jetbrains stays as a fallback
 ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-cjk
@@ -40,6 +41,7 @@ noto-fonts-emoji
 qt6-multimedia-ffmpeg
 cava
 alacritty
+wezterm
 
 # audio
 pipewire

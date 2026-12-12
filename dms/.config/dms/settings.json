@@ -218,7 +218,7 @@
       "widgetOutlineThickness": 1,
       "fontScale": 1,
       "iconScale": 1,
-      "autoHide": true,
+      "autoHide": false,
       "autoHideStrict": false,
       "autoHideDelay": 250,
       "showOnWindowsOpen": false,
@@ -271,7 +271,7 @@
       "trigger": "?"
     }
   },
-  "monoFontFamily": "JetBrainsMono Nerd Font",
+  "monoFontFamily": "Maple Mono NF",
   "currentThemeName": "green",
   "radiusStrength": 50,
   "dockConfigs": [
@@ -347,5 +347,6 @@
       ]
     }
   ],
-  "lockScreenVideoEnabled": false
+  "lockScreenVideoEnabled": false,
+  "wallpaperFillMode": "Fill"
 }

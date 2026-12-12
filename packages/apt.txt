@@ -3,7 +3,7 @@
 # LazyVim needs >= 0.11, debian 13 has 0.10 and ubuntu 24.04 0.9; starship on ubuntu) goes into
 # ~/.local from upstream release builds. Without sudo that covers zsh, the zsh plugins,
 # zoxide, eza, rg, fd, fzf, gh, starship and neovim; the rest is skipped.
-# On a graphical install, alacritty, fonts-inter and JetBrainsMono Nerd Font are added too.
+# On a graphical install, alacritty, fonts-inter and Maple Mono NF are added too.
 # niri/dms aren't packaged for Debian/Ubuntu: their configs are only linked if niri is already installed.
 
 # shell + cli
