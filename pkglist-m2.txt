@@ -10,6 +10,7 @@ asahi-meta
 asahi-scripts
 base
 base-devel
+blueman
 bluez-tools
 bluez-utils
 btop
@@ -36,6 +37,7 @@ fzf
 git
 github-cli
 glmark2
+gnome-keyring
 gnome-text-editor
 gnome-themes-extra
 greetd
@@ -55,6 +57,7 @@ iwd
 jdk-openjdk
 jq
 khal
+kolourpaint
 lazygit
 libnotify
 libreoffice-still
@@ -126,6 +129,7 @@ uv
 vdirsyncer
 vlc
 webkit2gtk-4.1
+wezterm
 wget
 which
 wireplumber

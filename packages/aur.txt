@@ -5,3 +5,4 @@ dux-files-bin
 dux-greeter-bin
 dux-search-bin
 kora-icon-theme
+maplemono-nf

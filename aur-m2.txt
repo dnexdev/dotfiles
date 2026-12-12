@@ -1,4 +1,5 @@
 ani-cli
+betterbird
 coursier
 debtap
 dux-calendar-bin
@@ -8,6 +9,9 @@ dux-search-bin
 gcc-arm-none-eabi-bin
 kora-icon-theme
 librepods
+linux-asahi-fairydust
+maplemono-nf
+spotifast-bin
 vscodium-bin
 yay
 yt-x-git

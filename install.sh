@@ -14,7 +14,7 @@ set -euo pipefail
 
 DOTS="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMMON_PKGS=(zsh starship nvim alacritty)
-LINUX_PKGS=(niri dms xdg wallpapers gtk qt fontconfig)
+LINUX_PKGS=(niri dms wezterm xdg wallpapers gtk qt fontconfig)
 PERSONAL_PKGS=(git ssh) # nex's git identity + ssh host aliases: only when ME=1
 # unique per run: two runs in the same second must not share (and restore) each other's backups
 BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)-$$"
@@ -601,19 +601,26 @@ install_zsh_plugins() { # same dirs .zshrc looks in
 }
 
 install_nerd_font() {
-  local dir="$HOME/.local/share/fonts/JetBrainsMonoNerdFont" tmp
-  fc-list 2>/dev/null | grep -q "JetBrainsMono Nerd Font" && return 0
-  say "JetBrainsMono Nerd Font -> ~/.local/share/fonts"
+  local dir="$HOME/.local/share/fonts/MapleMonoNF" tmp
+  fc-list 2>/dev/null | grep -q "Maple Mono NF" && return 0
+  say "Maple Mono NF -> ~/.local/share/fonts"
   if ((DRY)); then
-    echo "   [dry] download nerd-fonts JetBrainsMono.tar.xz"
+    echo "   [dry] download maple-font MapleMono-NF.zip"
     return 0
   fi
   tmp=$(mktemp -d)
-  if fetch https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz "$tmp/font.tar.xz"; then
-    mkdir -p "$dir" && tar -xJf "$tmp/font.tar.xz" -C "$dir" || FAILED+=("JetBrainsMono Nerd Font")
+  if fetch https://github.com/subframe7536/maple-font/releases/latest/download/MapleMono-NF.zip "$tmp/font.zip"; then
+    mkdir -p "$dir"
+    if has unzip; then
+      unzip -qo "$tmp/font.zip" -d "$dir" || FAILED+=("Maple Mono NF")
+    elif has python3; then
+      python3 -m zipfile -e "$tmp/font.zip" "$dir" || FAILED+=("Maple Mono NF")
+    else
+      FAILED+=("Maple Mono NF (needs unzip or python3)")
+    fi
     if has fc-cache; then fc-cache -f "$dir" >/dev/null; fi
   else
-    FAILED+=("JetBrainsMono Nerd Font (download)")
+    FAILED+=("Maple Mono NF (download)")
   fi
   rm -rf "$tmp"
 }
@@ -987,7 +994,7 @@ desktop_settings() { # gsettings that GTK/portals read on wayland (fonts, icons,
   local kv k v
   for kv in \
     "font-name=Inter 11" \
-    "monospace-font-name=JetBrainsMono Nerd Font 11" \
+    "monospace-font-name=Maple Mono NF 11" \
     "icon-theme=kora" \
     "cursor-theme=Adwaita" \
     "cursor-size=24" \
