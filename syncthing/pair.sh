@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: syncthing/pair.sh HOST       pair this machine with HOST (an ssh alias: us or m2)
+# usage: syncthing/pair.sh HOST       pair this machine with HOST (an ssh alias)
 #        syncthing/pair.sh --folders  print the synced folders (install.sh reads them this way)
 # Pairs the two machines in Syncthing and shares every folder in syncthing/folders both ways
 # (by folder ID: "home" for ~).
@@ -45,7 +45,7 @@ if [[ ${1:-} == --folders ]]; then
   exit 0
 fi
 
-host=${1:?usage: $0 HOST (an ssh alias: us or m2)}
+host=${1:?usage: $0 HOST (an ssh alias)}
 FOLDERS=()
 list=$(folders) || exit 1 # (not `< <(folders)`: that would hide a bad entry)
 while read -r f _; do if [[ -n $f ]]; then FOLDERS+=("$f"); fi; done <<<"$list" # IDs

@@ -41,12 +41,14 @@ setup() {
   for t in "${STUBS[@]}"; do stub "$t"; done
   # most tests predate the whole-home folder: give them a plain list unless they set one
   printf 'code\nnotes\nDocuments\n' >"$T/dots/syncthing/folders"
+  # private/ is gitignored (so not copied above): its presence marks one of your machines
+  mkdir -p "$T/dots/private" && echo hub >"$T/dots/private/hub"
 
   behave uname <<'EOF'
 case $1 in
 -s) echo "${FAKE_UNAME_S:-Linux}" ;;
 -m) echo "${FAKE_UNAME_M:-aarch64}" ;;
--n) if [[ ${SIDE:-local} == remote ]]; then echo us; else echo "${FAKE_HOST:-m2}"; fi ;;
+-n) if [[ ${SIDE:-local} == remote ]]; then echo hub; else echo "${FAKE_HOST:-m2}"; fi ;;
 esac
 EOF
   # sudo never runs anything: it simulates the few root operations install.sh does,
@@ -176,7 +178,7 @@ run_install() {
 }
 run_pair() {
   env -i HOME="$T/home" USER=nex PATH="$T/bin:$T/sys" TMPDIR="$T/tmp" STUBROOT="$T" \
-    SSH_MODE="${SSH_MODE:-ok}" FAKE_HOST=m2 bash "$T/dots/syncthing/pair.sh" "${@:-us}" >"$T/out" 2>&1 &&
+    SSH_MODE="${SSH_MODE:-ok}" FAKE_HOST=m2 bash "$T/dots/syncthing/pair.sh" "${@:-hub}" >"$T/out" 2>&1 &&
     echo 0 >"$T/rc" || echo $? >"$T/rc"
   decolor
 }
@@ -422,10 +424,33 @@ t_B6_gitconfig_local_keeps_user_settings() {
 }
 
 t_B7_guest_gets_no_personal_identity() {
+  rm -rf "$T/dots/private"
   USER_=guest run_install -y
   rc_is 0 || return 1
-  [[ ! -e $T/home/.gitconfig && ! -e $T/home/.ssh/config ]] || fail "guest got nex's .gitconfig or ssh hosts" || return 1
+  [[ ! -e $T/home/.gitconfig && ! -e $T/home/.ssh/config ]] || fail "guest got the owner's .gitconfig or ssh config" || return 1
   out_has "personal setup skipped" && log_lacks '^ssh-keygen' && log_lacks '^tailscale' && log_lacks 'tailscaled'
+}
+
+t_B7_personal_flag_and_user_name_are_independent() {
+  rm -rf "$T/dots/private"
+  USER_=nex run_install -y # the user name alone no longer means "the owner"
+  out_has "personal setup skipped" || return 1
+  USER_=guest run_install -y --personal --hub=hub
+  rc_is 0 && log_has '^ssh-keygen' && log_has 'pair.sh|syncthing cli config devices add'
+}
+
+t_M10_no_main_machine_skips_pairing() {
+  rm -f "$T/dots/private/hub"
+  has_key
+  run_install -y
+  rc_is 0 && out_has "no main machine to pair with" && log_lacks '^ssh-copy-id' || return 1
+  [[ ! -s $T/st/remote/devices ]] || fail "paired without a main machine"
+}
+
+t_M10_bad_main_machine_name_is_rejected() {
+  has_key
+  run_install -y '--hub=a;b'
+  rc_is 1 && out_has "isn't an ssh alias" && log_lacks '^ssh '
 }
 
 # ---------- B8/R9: main machine connection (M10) ----------
@@ -444,11 +469,11 @@ t_R9_key_is_copied_then_verified_before_pairing() {
   log_has '^ssh-copy-id' && shared_with_remote code && rc_is 0
 }
 
-t_B8_R9_unreachable_main_is_reported() {
+t_B8_R9_unreachable_main_machine_is_reported() {
   has_key
   remote_has_folders code notes Documents
   SSH_MODE=down run_install -y
-  rc_is 1 && out_has "main machine (us) not reachable" && out_has "pair.sh us" || return 1
+  rc_is 1 && out_has "hub not reachable" && out_has "pair.sh hub" || return 1
   [[ ! -s $T/st/remote/f-code ]] || fail "pairing ran although the main machine is unreachable"
 }
 
@@ -567,7 +592,7 @@ t_S5_ignore_list_keeps_per_machine_state_out() {
     grep -qxF -- "$p" "$f" || fail "stignore doesn't ignore $p" || return 1
   done
   # these must NOT be ignored: they are what the user wants mirrored
-  for p in /code /Documents /Downloads /Projects /Pictures /notes; do
+  for p in /Documents /Downloads /Projects /Pictures /notes; do # (/code travels by git, 2026-12-02)
     ! grep -qxF -- "$p" "$f" || fail "stignore ignores $p" || return 1
   done
 }
@@ -581,11 +606,24 @@ t_S7_private_and_docs_sync_but_stay_out_of_git() {
   done
   (cd "$REPO" && git check-ignore -q docs/x.md && git check-ignore -q private/ssh_config) ||
     fail "docs/ or private/ is not gitignored" || return 1
-  # the public ssh config pulls private settings in first, and names no user but nex
+  # the public ssh config pulls private settings in first, and names no host or user
   [[ $(grep -m1 '^Include' "$T/dots/ssh/.ssh/config") == 'Include ~/dotfiles/private/ssh_config' ]] ||
     fail "ssh config doesn't include the private file first" || return 1
-  ! grep -E '^[[:space:]]*User[[:space:]]' "$T/dots/ssh/.ssh/config" | grep -vq 'User nex' ||
-    fail "a user name other than nex is in the public ssh config"
+  ! grep -qiE '^[[:space:]]*(User|HostName)[[:space:]]' "$T/dots/ssh/.ssh/config" ||
+    fail "a user or host name is in the public ssh config" || return 1
+  ! grep -iE '^[[:space:]]*Host[[:space:]]' "$T/dots/ssh/.ssh/config" | grep -vqE '^[[:space:]]*Host[[:space:]]+\*[[:space:]]*$' ||
+    fail "a host alias is in the public ssh config"
+}
+
+t_S9_public_files_name_no_machine_or_owner() {
+  # the tracked files must not say who the owner is or what their machines are called
+  local hits
+  hits=$(cd "$REPO" && git ls-files -co --exclude-standard -z |
+    xargs -0 grep -lIiE '\b(legion|thereisstilltime|uwaterloo|csclub)\b|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[1-9][0-9]*\b' 2>/dev/null |
+    grep -vx 'tests/run.sh' || true)
+  [[ -z $hits ]] || fail "personal names in: $hits" || return 1
+  [[ -z $(cd "$REPO" && git ls-files -co --exclude-standard 'pkglist-*.txt' 'aur-*.txt') ]] ||
+    fail "package snapshots are tracked by git"
 }
 
 # make_st_db NAME ROWS: a Syncthing-like folder database with ROWS local files
@@ -624,24 +662,25 @@ t_S6_pair_shares_the_home_folder() {
 # ---------- R1: package snapshots (M11) ----------
 
 t_R1_snapshot_never_writes_through_a_symlink() {
+  local p=$T/dots/private/pkglists
   echo victim >"$T/victim"
-  rm -f "$T/dots/pkglist-m2.txt" "$T/dots/aur-m2.txt"
-  ln -s "$T/victim" "$T/dots/pkglist-m2.txt"
+  mkdir -p "$p"
+  ln -s "$T/victim" "$p/m2.txt"
   env -i PATH="$T/bin:$T/sys" STUBROOT="$T" TMPDIR="$T/tmp" FAKE_HOST=m2 \
     sh "$T/dots/system/pkglist-snapshot" "$T/dots" >"$T/out" 2>&1
   [[ $(cat "$T/victim") == victim ]] || fail "wrote through the symlink" || return 1
-  [[ -f $T/dots/pkglist-m2.txt && ! -L $T/dots/pkglist-m2.txt && $(cat "$T/dots/pkglist-m2.txt") == pkg-a ]] ||
-    fail "pkglist-m2.txt not replaced by a regular file" || return 1
-  [[ $(cat "$T/dots/aur-m2.txt") == aur-b ]] || fail "aur-m2.txt wrong" || return 1
-  [[ -z $(find "$T/dots" -maxdepth 1 -name '.snapshot.*') ]] || fail "temp file left behind"
+  [[ -f $p/m2.txt && ! -L $p/m2.txt && $(cat "$p/m2.txt") == pkg-a ]] ||
+    fail "m2.txt not replaced by a regular file" || return 1
+  [[ $(cat "$p/m2-aur.txt") == aur-b ]] || fail "m2-aur.txt wrong" || return 1
+  [[ -z $(find "$p" -maxdepth 1 -name '.snapshot.*') ]] || fail "temp file left behind"
 }
 
 t_R1_snapshot_with_no_aur_packages_writes_an_empty_list() {
-  rm -f "$T/dots/pkglist-m2.txt" "$T/dots/aur-m2.txt"
+  local p=$T/dots/private/pkglists
   : >"$T/no-aur"
   env -i PATH="$T/bin:$T/sys" STUBROOT="$T" TMPDIR="$T/tmp" FAKE_HOST=m2 \
     sh "$T/dots/system/pkglist-snapshot" "$T/dots" >"$T/out" 2>&1 || fail "snapshot failed: $(cat "$T/out")" || return 1
-  [[ -f $T/dots/aur-m2.txt && ! -s $T/dots/aur-m2.txt ]] || fail "aur-m2.txt should exist and be empty"
+  [[ -f $p/m2-aur.txt && ! -s $p/m2-aur.txt ]] || fail "m2-aur.txt should exist and be empty"
 }
 
 t_R1_hook_runs_the_snapshot_as_the_user() {

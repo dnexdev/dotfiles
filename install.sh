@@ -5,6 +5,9 @@
 #   ./install.sh -n          dry run: print what would happen
 #   ./install.sh -y          don't ask, answer yes to prompts
 #   ./install.sh --no-sudo   (debian/ubuntu) don't use sudo: everything goes in ~/.local
+#   ./install.sh --personal  also set up git identity, ssh hosts, Tailscale, Syncthing, sshd
+#                            (implied once private/ exists, i.e. on a machine already synced)
+#   ./install.sh --hub=NAME  ssh alias of the main machine to pair with (else: private/hub)
 set -euo pipefail
 # Error handling: every step that can fail for an ordinary reason is guarded explicitly
 # (`|| FAILED+=(...)`) and the run continues to the summary. Don't rely on set -e for that:
@@ -15,19 +18,21 @@ set -euo pipefail
 DOTS="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMMON_PKGS=(zsh starship nvim alacritty fastfetch)
 LINUX_PKGS=(niri dms wezterm xdg wallpapers gtk qt fontconfig)
-PERSONAL_PKGS=(git ssh) # nex's git identity + ssh host aliases: only when ME=1
+PERSONAL_PKGS=(git ssh) # git identity + ssh config: only when ME=1
 # unique per run: two runs in the same second must not share (and restore) each other's backups
 BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)-$$"
 ARCH_RELEASE=${DOTFILES_ARCH_RELEASE:-/etc/arch-release} # (overridable for tests/run.sh)
 SNAPSHOT=/usr/local/lib/dotfiles/pkglist-snapshot
 
-DRY=0 YES=0 LINK_ONLY=0 NO_SUDO=0
+DRY=0 YES=0 LINK_ONLY=0 NO_SUDO=0 PERSONAL=0 HUB_ARG=""
 for arg in "$@"; do
   case $arg in
   -n | --dry-run) DRY=1 ;;
   -y | --yes) YES=1 ;;
   --link) LINK_ONLY=1 ;;
   --no-sudo) NO_SUDO=1 ;;
+  --personal) PERSONAL=1 ;;
+  --hub=*) HUB_ARG=${arg#--hub=} ;;
   -h | --help)
     awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
     exit 0
@@ -90,21 +95,20 @@ if [[ $OS == debian ]]; then
     SUDO=0
   fi
 fi
-# Tailscale, Syncthing, sshd and the ssh host shortcuts only work for ME.
-# Anyone else gets everything except those.
+# Personal setup (git identity, ssh config, Tailscale, Syncthing, sshd, pairing) is opt-in:
+# --personal, or a private/ dir (gitignored; Syncthing brings it once a machine is paired).
+# Anyone else gets everything except those. Nothing about the owner is hardcoded here.
 is_me() {
-  local a def=n hint="y/N"
-  if [[ $USER == nex ]]; then def=y hint="Y/n"; fi
-  if ((YES)); then
-    [[ $def == y ]]
-    return
-  fi
-  read -rp "are you nex? and if so, is this a machine you own? [$hint] " a
-  [[ ${a:-$def} == [yY]* ]]
+  ((PERSONAL)) && return 0
+  [[ -d $DOTS/private ]] && return 0
+  ((YES)) && return 1
+  local a
+  read -rp "Also set up git identity, ssh config, Tailscale, Syncthing and sshd? [y/N] " a || return 1
+  [[ $a == [yY]* ]]
 }
 ME=0
 if is_me; then ME=1; else
-  NOTES+=("personal setup skipped (git identity, ssh hosts, Tailscale, Syncthing, sshd)")
+  NOTES+=("personal setup skipped (git identity, ssh hosts, Tailscale, Syncthing, sshd): re-run with --personal")
 fi
 
 summary() { # print notes + failures; exit status says whether everything worked
@@ -386,7 +390,7 @@ arch_setup() {
 # pacman hook (M11): runs system/pkglist-snapshot as $USER after each transaction. Root
 # only installs the hook + helper into /etc and /usr/local; it never writes into the repo.
 pkglist_hook() {
-  say "pacman hook: keep pkglist-<host>.txt up to date"
+  say "pacman hook: keep private/pkglists/<host>.txt up to date"
   if [[ $DOTS =~ [^A-Za-z0-9._/-] ]]; then # it's substituted into the hook's Exec line
     FAILED+=("pacman hook: move the repo to a path without spaces or special characters")
     return 0
@@ -402,7 +406,7 @@ pkglist_hook() {
       FAILED+=("pacman hook (install system/pkglist.hook by hand)")
     rm -f "$hook"
   fi
-  run "$DOTS/system/pkglist-snapshot" "$DOTS" || FAILED+=("package snapshot (pkglist-$(short_host).txt)")
+  run "$DOTS/system/pkglist-snapshot" "$DOTS" || FAILED+=("package snapshot (private/pkglists/$(short_host).txt)")
 }
 
 arch_system() {
@@ -922,7 +926,7 @@ ssh_dir_in_repo() { # does ~/.ssh resolve into the repo? (then keys would land i
 
 git_setup() {
   local key="$HOME/.ssh/id_ed25519" email
-  email=$(git config --global user.email || echo "me@dnex.dev")
+  email=$(git config --global user.email || echo "$USER@$(short_host)")
   if ssh_dir_in_repo; then
     FAILED+=("~/.ssh points into the dotfiles repo: refusing to write keys there (run ./install.sh --link)")
     return 0
@@ -955,33 +959,54 @@ git_setup() {
   fi
 }
 
-# main machine (M10). States: batch-ok -> interactive-ok -> key copied + verified -> unreachable.
+# The main machine (the hub) is an ssh alias that lives outside the repo: --hub=NAME,
+# $DOTFILES_HUB, or the first word of private/hub; otherwise ask (blank skips pairing).
+pick_hub() { # sets HUB
+  HUB=${HUB_ARG:-${DOTFILES_HUB:-}}
+  if [[ -z $HUB && -f $DOTS/private/hub ]]; then
+    HUB=$(awk 'NF && $1 !~ /^#/ { print $1; exit }' "$DOTS/private/hub")
+  fi
+  if [[ -z $HUB ]] && ! ((YES)); then
+    read -rp "ssh alias of your main machine, to pair with (blank: skip) " HUB || HUB=""
+  fi
+  if [[ -n $HUB && ! $HUB =~ ^[A-Za-z0-9._-]+$ ]]; then
+    FAILED+=("main machine '$HUB' isn't an ssh alias")
+    HUB=""
+  fi
+}
+
+# Main machine (M10). States: batch-ok -> interactive-ok -> key copied + verified -> unreachable.
 # A failed BatchMode probe only means "no unlocked key": it isn't treated as unreachable.
-connect_setup() {                       # hook this machine up to the main machine (ssh alias: us)
-  tailnet_up                            # no-op on Arch (arch_system did it) and macOS (the app does it)
-  [[ $(short_host) == us ]] && return 0 # this is the main machine
-  local pair=("$DOTS/syncthing/pair.sh" us)
+connect_setup() { # hook this machine up to the main machine
+  tailnet_up      # no-op on Arch (arch_system did it) and macOS (the app does it)
+  pick_hub
+  if [[ -z $HUB ]]; then
+    NOTES+=("no main machine to pair with: re-run with --hub=ALIAS (or write it to private/hub)")
+    return 0
+  fi
+  [[ $(short_host) == "$HUB" ]] && return 0 # this is the main machine
+  local pair=("$DOTS/syncthing/pair.sh" "$HUB")
   if ((DRY)); then
-    echo "   [dry] check ssh us (ssh-copy-id us if needed)"
+    echo "   [dry] check ssh $HUB (ssh-copy-id $HUB if needed)"
     echo "   [dry] ${pair[*]}"
     return 0
   fi
-  probe() { ssh -o ConnectTimeout=5 -o PreferredAuthentications=publickey "$@" us true; }
+  probe() { ssh -o ConnectTimeout=5 -o PreferredAuthentications=publickey "$@" "$HUB" true; }
   local ok=0
   if probe -o BatchMode=yes 2>/dev/null; then
     ok=1
   else
-    say "checking ssh to the main machine (may ask for your key's passphrase)"
+    say "checking ssh to $HUB (may ask for your key's passphrase)"
     if probe; then
       ok=1
-    elif [[ -f $HOME/.ssh/id_ed25519.pub ]] && ask "Copy your ssh key to the main machine (asks for its password once)?"; then
-      say "ssh-copy-id us"
-      if ssh-copy-id -o ConnectTimeout=5 us && probe; then ok=1; fi
+    elif [[ -f $HOME/.ssh/id_ed25519.pub ]] && ask "Copy your ssh key to $HUB (asks for its password once)?"; then
+      say "ssh-copy-id $HUB"
+      if ssh-copy-id -o ConnectTimeout=5 "$HUB" && probe; then ok=1; fi
     fi
   fi
   if ((! ok)); then
-    FAILED+=("main machine (us) not reachable over ssh; when it is: ssh-copy-id us && ${pair[*]}")
-  elif has syncthing && ask "Pair Syncthing with the main machine?"; then
+    FAILED+=("$HUB not reachable over ssh; when it is: ssh-copy-id $HUB && ${pair[*]}")
+  elif has syncthing && ask "Pair Syncthing with $HUB?"; then
     "${pair[@]}" || FAILED+=("syncthing pairing (run: ${pair[*]})")
   fi
 }

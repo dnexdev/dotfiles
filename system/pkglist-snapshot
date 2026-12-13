@@ -1,7 +1,8 @@
 #!/bin/sh
 # usage: pkglist-snapshot DOTS
-# Write pkglist-<host>.txt (repo packages) and aur-<host>.txt (foreign/AUR packages) into the
-# dotfiles repo at DOTS. install.sh copies this to /usr/local/lib/dotfiles/ and the pacman
+# Write private/pkglists/<host>.txt (repo packages) and <host>-aur.txt (foreign/AUR packages)
+# into the dotfiles repo at DOTS. private/ is gitignored and shared by Syncthing: a machine's
+# package list says too much about it to publish. install.sh copies this to /usr/local/lib/dotfiles/ and the pacman
 # hook (system/pkglist.hook) runs it after every transaction *as the user*, via runuser:
 # root never opens a path inside the user's repo, so a symlink planted there can't make
 # root overwrite anything. Each file is written to a temp file and renamed into place,
@@ -18,12 +19,14 @@ d=${1:?usage: pkglist-snapshot DOTS}
 }
 h=$(uname -n)
 h=${h%%.*}
+out=$d/private/pkglists
+mkdir -p "$out"
 tmp=""
 trap 'rm -f "$tmp"' EXIT
 for kind in pkglist aur; do
-  tmp=$(mktemp "$d/.snapshot.XXXXXX")
+  tmp=$(mktemp "$out/.snapshot.XXXXXX")
   # pacman -Qm exits 1 when there are no foreign packages: that is an empty list, not an error
   if [ "$kind" = pkglist ]; then pacman -Qqen >"$tmp"; else pacman -Qqem >"$tmp" || [ $? -eq 1 ]; fi
-  mv -f "$tmp" "$d/$kind-$h.txt"
+  if [ "$kind" = pkglist ]; then mv -f "$tmp" "$out/$h.txt"; else mv -f "$tmp" "$out/$h-aur.txt"; fi
   tmp=""
 done

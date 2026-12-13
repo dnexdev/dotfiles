@@ -16,10 +16,10 @@
 /.pki
 /.local/share/keyrings
 /.local/share/pki
-// the dotfiles repo is shared with git and has per-machine files inside it (pkglist-<host>,
-// niri display layout); its configs reach ~ through stow symlinks, which sync as symlinks.
-// Except its two gitignored parts, which only Syncthing shares: docs/ and private/ (private
-// ssh settings etc.). The ! lines must come before /dotfiles/*: the first match wins.
+// the dotfiles repo is shared with git and has per-machine files inside it (niri display
+// layout); its configs reach ~ through stow symlinks, which sync as symlinks. Except its two
+// gitignored parts, which only Syncthing shares: docs/ and private/ (ssh hosts, the main
+// machine's name, package lists). The ! lines must come before /dotfiles/*: the first match wins.
 !/dotfiles/docs
 !/dotfiles/private
 /dotfiles/*
@@ -70,7 +70,7 @@
 /.local/share/gvfs-metadata
 /.local/share/Trash
 
-// ---- programs built for one CPU: the main machine is x86_64, the M2 is arm64 ----
+// ---- programs built for one CPU: machines may be x86_64 or arm64 ----
 
 /.local/bin
 /.local/lib

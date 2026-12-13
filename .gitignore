@@ -10,6 +10,10 @@ niri/.config/niri/dms/outputs.kdl
 *.bak
 # pkglist-snapshot temp files (renamed into place; only left if it crashed)
 .snapshot.*
+# per-machine package lists live in private/pkglists/ now; an old copy of the pacman hook
+# may still write them here until install.sh reinstalls it
+/pkglist-*.txt
+/aur-*.txt
 # never commit anything from ~/.ssh except the tracked config
 ssh/.ssh/*
 !ssh/.ssh/config
